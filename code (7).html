@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>艦砲発射速度シミュレーター (SFX) | NAVAL GUN FCS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #060b14;
+      color: #e2e8f0;
+      background-image:
+        radial-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(6, 11, 20, 0.9), rgba(6, 11, 20, 0.98));
+      background-size: 24px 24px, 100% 100%;
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+    .hud-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    input[type="range"] { -webkit-appearance: none; background: transparent; }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px; background: #1e293b; border-radius: 3px; border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%;
+      background: #10b981; cursor: pointer; margin-top: -6px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <header class="border-b border-slate-800 bg-slate-950/90 sticky top-0 z-30 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-wider text-slate-100">
+          艦砲発射速度シミュレーター <span class="text-xs font-mono-tech text-emerald-400">SFX-FCS</span>
+        </h1>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="soundToggleBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono-tech font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition cursor-pointer">
+          🔊 SFX ON
+        </button>
+        <div class="hidden sm:flex items-center gap-1.5 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
+          <span class="text-[11px] font-mono-tech text-slate-400">VOL</span>
+          <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.6" class="w-20">
+        </div>
+
+        <div class="flex items-center bg-slate-900 rounded-lg p-1 border border-slate-800">
+          <button data-speed="1" class="speed-btn px-2.5 py-1 text-xs font-mono-tech font-bold rounded bg-emerald-600 text-white">1x</button>
+          <button data-speed="2" class="speed-btn px-2.5 py-1 text-xs font-mono-tech font-bold rounded text-slate-400 hover:text-white">2x</button>
+          <button data-speed="5" class="speed-btn px-2.5 py-1 text-xs font-mono-tech font-bold rounded text-slate-400 hover:text-white">5x</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <section class="lg:col-span-4 flex flex-col gap-5">
+      <div class="hud-panel rounded-xl p-4">
+        <h2 class="text-sm font-bold text-slate-200 mb-3">艦砲兵装プリセット</h2>
+        <div class="grid grid-cols-1 gap-2" id="presetContainer">
+          <button data-preset="76mm" class="preset-btn text-left p-3 rounded-lg border border-emerald-500/60 bg-emerald-950/30 shadow-[0_0_15px_rgba(16,185,129,0.15)] transition cursor-pointer">
+            <div class="preset-title font-bold text-sm text-emerald-300">76mm単装速射砲 (スーパーラピッド)</div>
+            <div class="text-xs text-slate-400 font-mono-tech">装填0.5s | +4.5℃/発 | 冷却6.0℃/s | 60発</div>
+          </button>
+          <button data-preset="127mm" class="preset-btn text-left p-3 rounded-lg border border-slate-700/80 bg-slate-900/60 hover:border-slate-500 transition cursor-pointer">
+            <div class="preset-title font-bold text-sm text-slate-200">12.7cm単装速射砲</div>
+            <div class="text-xs text-slate-400 font-mono-tech">装填3.0s | +15.0℃/発 | 冷却3.5℃/s | 30発</div>
+          </button>
+          <button data-preset="460mm" class="preset-btn text-left p-3 rounded-lg border border-slate-700/80 bg-slate-900/60 hover:border-slate-500 transition cursor-pointer">
+            <div class="preset-title font-bold text-sm text-slate-200">46cm三連装主砲 (1門あたり)</div>
+            <div class="text-xs text-slate-400 font-mono-tech">装填28.0s | +35.0℃/発 | 冷却1.2℃/s | 15発</div>
+          </button>
+          <button data-preset="custom" class="preset-btn text-left p-3 rounded-lg border border-slate-700/80 bg-slate-900/60 hover:border-slate-500 transition cursor-pointer">
+            <div class="preset-title font-bold text-sm text-slate-200">カスタム設定</div>
+            <div class="text-xs text-slate-400">スライダーで任意調整</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="hud-panel rounded-xl p-4 space-y-3 text-xs">
+        <h2 class="text-sm font-bold text-slate-200">兵装諸元パラメータ</h2>
+        <div>
+          <div class="flex justify-between mb-1"><span>基本装填時間</span><span id="valReload" class="font-mono-tech text-emerald-400">0.5 s</span></div>
+          <input type="range" id="inputReload" min="0.1" max="40.0" step="0.1" value="0.5" class="w-full">
+        </div>
+        <div>
+          <div class="flex justify-between mb-1"><span>射撃発熱量</span><span id="valHeat" class="font-mono-tech text-amber-400">+4.5 ℃</span></div>
+          <input type="range" id="inputHeat" min="1.0" max="50.0" step="0.5" value="4.5" class="w-full">
+        </div>
+        <div>
+          <div class="flex justify-between mb-1"><span>自然冷却速度</span><span id="valCool" class="font-mono-tech text-sky-400">6.0 ℃/s</span></div>
+          <input type="range" id="inputCool" min="0.5" max="20.0" step="0.1" value="6.0" class="w-full">
+        </div>
+        <div>
+          <div class="flex justify-between mb-1"><span>即応弾薬庫容量</span><span id="valAmmo" class="font-mono-tech text-slate-200">60 発</span></div>
+          <input type="range" id="inputAmmo" min="5" max="200" step="1" value="60" class="w-full">
+        </div>
+      </div>
+
+      <div class="hud-panel rounded-xl p-4 space-y-2.5">
+        <h2 class="text-sm font-bold text-slate-200">射撃管制コントロール</h2>
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950 rounded-lg border border-slate-800">
+          <button id="modeAutoBtn" class="py-2 px-3 rounded-md text-xs font-bold bg-emerald-600 text-white">AUTO</button>
+          <button id="modeManualBtn" class="py-2 px-3 rounded-md text-xs font-bold text-slate-400 hover:text-white">MANUAL</button>
+        </div>
+        <button id="startPauseBtn" class="w-full py-3 rounded-xl font-bold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">
+          シミュレーション開始
+        </button>
+        <button id="manualFireBtn" disabled class="w-full py-2.5 rounded-xl font-bold text-sm bg-slate-800 text-slate-500 cursor-not-allowed">
+          手動発射 (SPACE)
+        </button>
+        <button id="resetBtn" class="w-full py-2 rounded-xl font-semibold text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-600 cursor-pointer">
+          弾薬補充・冷却リセット
+        </button>
+      </div>
+    </section>
+
+    <section class="lg:col-span-8 flex flex-col gap-5">
+      <div class="hud-panel rounded-xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span id="activeGunTitle" class="text-sm font-bold text-slate-100">76mm単装速射砲 (スーパーラピッド)</span>
+          <span id="gunStateBadge" class="px-3 py-1 rounded-full text-xs font-mono-tech bg-slate-800 text-slate-300">STANDBY</span>
+        </div>
+        <div class="relative w-full h-52 bg-slate-950 rounded-lg border border-slate-800 overflow-hidden">
+          <canvas id="turretCanvas" class="w-full h-full block"></canvas>
+          <div id="overheatOverlay" class="hidden absolute inset-0 bg-red-950/40 border-2 border-red-500/80 flex items-center justify-center pointer-events-none">
+            <div class="bg-red-950/90 border border-red-500 px-4 py-2 rounded-lg text-center">
+              <div class="text-red-400 font-bold text-sm">⚠ 砲身オーバーヒート ⚠</div>
+              <div class="text-red-200 text-xs font-mono-tech">50.0℃以下まで強制冷却中...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 text-xs">
+          <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-800">
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-400">装填プロセス</span>
+              <span id="reloadStatusLabel" class="font-mono-tech text-emerald-400">READY</span>
+            </div>
+            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden">
+              <div id="reloadBar" class="h-full bg-emerald-500 transition-all duration-75" style="width:100%"></div>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-800">
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-400">砲身温度 (限界 100℃)</span>
+              <span id="tempValueText" class="font-mono-tech text-emerald-400">20.0 ℃</span>
+            </div>
+            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden">
+              <div id="tempBar" class="h-full bg-emerald-500 transition-all duration-75" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="hud-panel rounded-xl p-3">
+          <div class="text-xs text-slate-400">経過時間</div>
+          <div id="statElapsed" class="text-xl font-bold font-mono-tech mt-1">0.00s</div>
+        </div>
+        <div class="hud-panel rounded-xl p-3">
+          <div class="text-xs text-slate-400">総発射弾数</div>
+          <div id="statFired" class="text-xl font-bold font-mono-tech text-emerald-400 mt-1">0発</div>
+        </div>
+        <div class="hud-panel rounded-xl p-3">
+          <div class="text-xs text-slate-400">理論発射速度</div>
+          <div id="statTheoRpm" class="text-xl font-bold font-mono-tech text-sky-400 mt-1">120.0 RPM</div>
+        </div>
+        <div class="hud-panel rounded-xl p-3">
+          <div class="text-xs text-slate-400">実効発射速度</div>
+          <div id="statEffRpm" class="text-xl font-bold font-mono-tech text-amber-400 mt-1">0.0 RPM</div>
+        </div>
+      </div>
+
+      <div class="hud-panel rounded-xl p-4">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-xs font-bold text-slate-300">射撃管制ログ</h3>
+          <button id="clearLogBtn" class="text-xs text-slate-400 hover:text-white underline">消去</button>
+        </div>
+        <div id="logConsole" class="h-36 overflow-y-auto bg-slate-950 rounded-lg border border-slate-800 p-2.5 font-mono-tech text-xs space-y-1">
+          <div class="text-slate-500">[00.00s] サウンド統合FCS準備完了。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    class NavalSoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.enabled = true;
+        this.volume = 0.6;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.enabled ? this.volume : 0;
+          this.masterGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      setEnabled(flag) {
+        this.enabled = flag;
+        if (flag) this.unlock();
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(flag ? this.volume : 0, this.ctx.currentTime, 0.02);
+        }
+      }
+
+      setVolume(val) {
+        this.volume = Math.max(0, Math.min(1, val));
+        if (this.masterGain && this.ctx && this.enabled) {
+          this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.02);
+        }
+      }
+
+      playCannonFire(caliberScale = 0.8) {
+        if (!this.enabled) return;
+        this.unlock();
+        const now = this.ctx.currentTime;
+        const duration = Math.min(1.4, 0.35 + caliberScale * 0.65);
+
+        const osc = this.ctx.createOscillator();
+        const oscGain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const startFreq = Math.max(55, 155 - caliberScale * 65);
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(24, now + duration * 0.75);
+
+        oscGain.gain.setValueAtTime(0.85, now);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(oscGain);
+        oscGain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + duration);
+
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.6);
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(Math.max(450, 1600 - caliberScale * 600), now);
+        filter.frequency.exponentialRampToValueAtTime(140, now + duration);
+
+        const noiseGain = this.ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.65, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(this.masterGain);
+        noise.start(now);
+        noise.stop(now + duration);
+      }
+
+      playReloadComplete() {
+        if (!this.enabled) return;
+        this.unlock();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.setValueAtTime(780, now + 0.04);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      playOverheatAlarm() {
+        if (!this.enabled) return;
+        this.unlock();
+        const now = this.ctx.currentTime;
+        for (let i = 0; i < 2; i++) {
+          const t = now + i * 0.14;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(880, t);
+          osc.frequency.linearRampToValueAtTime(620, t + 0.11);
+
+          gain.gain.setValueAtTime(0.22, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(t);
+          osc.stop(t + 0.12);
+        }
+      }
+
+      playDryClick() {
+        if (!this.enabled) return;
+        this.unlock();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.035);
+      }
+    }
+
+    const sfx = new NavalSoundEngine();
+
+    const GUN_PRESETS = {
+      '76mm':  { name: '76mm単装速射砲 (スーパーラピッド)', baseReloadTime: 0.5,  heatPerShot: 4.5,  coolingRate: 6.0, maxAmmo: 60, caliberScale: 0.65 },
+      '127mm': { name: '12.7cm単装速射砲',              baseReloadTime: 3.0,  heatPerShot: 15.0, coolingRate: 3.5, maxAmmo: 30, caliberScale: 0.85 },
+      '460mm': { name: '46cm三連装主砲 (1門あたり)',    baseReloadTime: 28.0, heatPerShot: 35.0, coolingRate: 1.2, maxAmmo: 15, caliberScale: 1.25 },
+      'custom':{ name: 'カスタム艦砲システム',             baseReloadTime: 1.5,  heatPerShot: 10.0, coolingRate: 4.0, maxAmmo: 40, caliberScale: 0.90 }
+    };
+
+    class NavalGunSimulator {
+      constructor() {
+        this.applyPreset('76mm');
+        this.isAutoFire = true;
+        this.simSpeed = 1;
+      }
+
+      applyPreset(key) {
+        this.presetKey = key;
+        Object.assign(this, GUN_PRESETS[key]);
+        this.reset();
+      }
+
+      reset() {
+        this.isRunning = false;
+        this.currentAmmo = this.maxAmmo;
+        this.barrelTemp = 20.0;
+        this.reloadTimer = this.baseReloadTime;
+        this.isOverheated = false;
+        this.totalFired = 0;
+        this.elapsedTime = 0.0;
+        this.recoilOffset = 0;
+        this.muzzleFlashAlpha = 0;
+        this.shells = [];
+        this.smokeParticles = [];
+      }
+
+      step(dt, onLog) {
+        if (!this.isRunning) return;
+        if (this.currentAmmo <= 0 && this.barrelTemp <= 20.05) {
+          this.isRunning = false;
+          onLog(`[${this.elapsedTime.toFixed(2)}s] 全弾撃ち尽くし・冷却完了。`, 'info');
+          return;
+        }
+
+        this.elapsedTime += dt;
+        if (this.barrelTemp > 20.0) {
+          this.barrelTemp = Math.max(20.0, this.barrelTemp - this.coolingRate * dt);
+        }
+        if (this.isOverheated && this.barrelTemp <= 50.0) {
+          this.isOverheated = false;
+          sfx.playReloadComplete();
+          onLog(`[${this.elapsedTime.toFixed(2)}s] 強制冷却完了。射撃再開可能。`, 'info');
+        }
+
+        if (this.currentAmmo > 0 && !this.isOverheated) {
+          const eff = this.barrelTemp > 80.0 ? 0.65 : 1.0;
+          const wasReloading = this.reloadTimer < this.baseReloadTime;
+          if (wasReloading) {
+            this.reloadTimer = Math.min(this.baseReloadTime, this.reloadTimer + dt * eff);
+            if (this.reloadTimer >= this.baseReloadTime && !this.isAutoFire && this.baseReloadTime >= 0.4) {
+              sfx.playReloadComplete();
+            }
+          }
+          if (this.isAutoFire && this.reloadTimer >= this.baseReloadTime) {
+            this.fire(onLog);
+          }
+        }
+      }
+
+      fire(onLog) {
+        if (this.currentAmmo <= 0 || this.isOverheated || this.reloadTimer < this.baseReloadTime) {
+          sfx.playDryClick();
+          return false;
+        }
+
+        this.reloadTimer = 0;
+        this.currentAmmo--;
+        this.totalFired++;
+        this.barrelTemp += this.heatPerShot;
+        this.recoilOffset = Math.min(36, 14 + this.caliberScale * 16);
+        this.muzzleFlashAlpha = 1.0;
+
+        sfx.playCannonFire(this.caliberScale);
+
+        this.shells.push({ x: 0, y: 0, vx: 950, vy: -20, life: 1.0 });
+        for (let i = 0; i < 10; i++) {
+          this.smokeParticles.push({
+            x: (Math.random() - 0.5) * 10,
+            y: (Math.random() - 0.5) * 10,
+            vx: 50 + Math.random() * 120,
+            vy: -15 - Math.random() * 40,
+            radius: (5 + Math.random() * 7) * this.caliberScale,
+            alpha: 0.7
+          });
+        }
+
+        let extra = '';
+        if (this.barrelTemp >= 100.0) {
+          this.isOverheated = true;
+          sfx.playOverheatAlarm();
+          extra = ' [オーバーヒート！]';
+        } else if (this.barrelTemp > 80.0) {
+          extra = ' [高温遅延 65%]';
+        }
+        onLog(`[${this.elapsedTime.toFixed(2)}s] 発射 #${this.totalFired} | 砲身 ${this.barrelTemp.toFixed(1)}℃${extra}`);
+        return true;
+      }
+
+      updateVisuals(dt) {
+        if (this.recoilOffset > 0) this.recoilOffset = Math.max(0, this.recoilOffset - 90 * dt);
+        if (this.muzzleFlashAlpha > 0) this.muzzleFlashAlpha = Math.max(0, this.muzzleFlashAlpha - dt * 14);
+        this.shells.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt * 1.5; });
+        this.shells = this.shells.filter(s => s.life > 0);
+        this.smokeParticles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.radius += 16 * dt; p.alpha -= dt * 0.9; });
+        this.smokeParticles = this.smokeParticles.filter(p => p.alpha > 0);
+      }
+    }
+
+    const sim = new NavalGunSimulator();
+    const canvas = document.getElementById('turretCanvas');
+    const ctx = canvas.getContext('2d');
+    const logEl = document.getElementById('logConsole');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+
+    function updatePresetHighlight(activeKey) {
+      presetBtns.forEach(btn => {
+        const isSelected = btn.dataset.preset === activeKey;
+        const titleEl = btn.querySelector('.preset-title');
+        if (isSelected) {
+          btn.className = 'preset-btn text-left p-3 rounded-lg border border-emerald-500/60 bg-emerald-950/30 shadow-[0_0_15px_rgba(16,185,129,0.15)] transition cursor-pointer';
+          if (titleEl) titleEl.className = 'preset-title font-bold text-sm text-emerald-300';
+        } else {
+          btn.className = 'preset-btn text-left p-3 rounded-lg border border-slate-700/80 bg-slate-900/60 hover:border-slate-500 transition cursor-pointer';
+          if (titleEl) titleEl.className = 'preset-title font-bold text-sm text-slate-200';
+        }
+      });
+    }
+
+    function appendLog(msg) {
+      const div = document.createElement('div');
+      div.textContent = msg;
+      div.className = 'text-emerald-300';
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function syncUI() {
+      document.getElementById('valReload').textContent = `${sim.baseReloadTime.toFixed(1)} s`;
+      document.getElementById('valHeat').textContent = `+${sim.heatPerShot.toFixed(1)} ℃`;
+      document.getElementById('valCool').textContent = `${sim.coolingRate.toFixed(1)} ℃/s`;
+      document.getElementById('valAmmo').textContent = `${sim.maxAmmo} 発`;
+      document.getElementById('activeGunTitle').textContent = sim.name;
+      document.getElementById('statElapsed').textContent = `${sim.elapsedTime.toFixed(2)}s`;
+      document.getElementById('statFired').textContent = `${sim.totalFired}発`;
+      document.getElementById('statTheoRpm').textContent = `${(60 / sim.baseReloadTime).toFixed(1)} RPM`;
+      document.getElementById('statEffRpm').textContent = `${(sim.elapsedTime > 0.05 ? sim.totalFired / (sim.elapsedTime / 60) : 0).toFixed(1)} RPM`;
+      document.getElementById('tempValueText').textContent = `${sim.barrelTemp.toFixed(1)} ℃`;
+
+      const pct = Math.min(100, (sim.reloadTimer / sim.baseReloadTime) * 100);
+      document.getElementById('reloadBar').style.width = `${pct}%`;
+      document.getElementById('reloadStatusLabel').textContent = sim.isOverheated ? 'OVERHEAT' : pct >= 100 ? 'READY' : `${pct.toFixed(0)}%`;
+
+      const tempPct = Math.min(100, Math.max(0, ((sim.barrelTemp - 20) / 80) * 100));
+      document.getElementById('tempBar').style.width = `${tempPct}%`;
+      document.getElementById('overheatOverlay').classList.toggle('hidden', !sim.isOverheated);
+      document.getElementById('gunStateBadge').textContent = sim.isOverheated ? 'OVERHEAT' : sim.isRunning ? 'FIRING' : 'STANDBY';
+      document.getElementById('startPauseBtn').textContent = sim.isRunning ? '一時停止 (PAUSE)' : 'シミュレーション開始';
+
+      const canManual = sim.isRunning && !sim.isAutoFire && sim.currentAmmo > 0 && !sim.isOverheated && sim.reloadTimer >= sim.baseReloadTime;
+      const manualBtn = document.getElementById('manualFireBtn');
+      manualBtn.disabled = !canManual;
+      manualBtn.className = canManual
+        ? 'w-full py-2.5 rounded-xl font-bold text-sm bg-rose-600 hover:bg-rose-500 text-white cursor-pointer'
+        : 'w-full py-2.5 rounded-xl font-bold text-sm bg-slate-800 text-slate-500 cursor-not-allowed';
+    }
+
+    function draw() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width, h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const deckY = h * 0.8;
+      const pivotX = Math.min(130, w * 0.22);
+      const pivotY = deckY - 32;
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, deckY, w, h - deckY);
+
+      const heatRatio = Math.min(1, Math.max(0, (sim.barrelTemp - 20) / 85));
+      const barrelColor = `rgb(${Math.round(100 + heatRatio * 155)}, ${Math.round(116 - heatRatio * 75)}, ${Math.round(139 - heatRatio * 115)})`;
+
+      ctx.save();
+      ctx.translate(pivotX, pivotY);
+      ctx.rotate(-0.06);
+      const len = 110 + sim.caliberScale * 35;
+      const thick = 10 + sim.caliberScale * 10;
+      const rx = -sim.recoilOffset;
+
+      ctx.fillStyle = barrelColor;
+      ctx.fillRect(rx + 8, -thick / 2, len, thick);
+
+      if (sim.muzzleFlashAlpha > 0) {
+        ctx.globalAlpha = sim.muzzleFlashAlpha;
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.arc(rx + 8 + len + 12, 0, (24 + sim.caliberScale * 20) * sim.muzzleFlashAlpha, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      sim.shells.forEach(s => {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(rx + 8 + len + s.x, s.y - 2, 12, 4);
+      });
+      sim.smokeParticles.forEach(p => {
+        ctx.fillStyle = `rgba(148, 163, 184, ${Math.max(0, p.alpha)})`;
+        ctx.beginPath();
+        ctx.arc(rx + 8 + len + p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.fillRect(pivotX - 40, deckY - 40, 66, 40);
+      ctx.strokeRect(pivotX - 40, deckY - 40, 66, 40);
+    }
+
+    const soundBtn = document.getElementById('soundToggleBtn');
+    soundBtn.addEventListener('click', () => {
+      sfx.setEnabled(!sfx.enabled);
+      soundBtn.textContent = sfx.enabled ? '🔊 SFX ON' : '🔇 SFX OFF';
+    });
+    document.getElementById('volumeSlider').addEventListener('input', (e) => {
+      sfx.setVolume(parseFloat(e.target.value));
+    });
+
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.unlock();
+        const key = btn.dataset.preset;
+        sim.applyPreset(key);
+        updatePresetHighlight(key);
+        document.getElementById('inputReload').value = sim.baseReloadTime;
+        document.getElementById('inputHeat').value = sim.heatPerShot;
+        document.getElementById('inputCool').value = sim.coolingRate;
+        document.getElementById('inputAmmo').value = sim.maxAmmo;
+        syncUI();
+        appendLog(`[00.00s] 兵装切替: ${sim.name}`);
+      });
+    });
+
+    ['inputReload', 'inputHeat', 'inputCool', 'inputAmmo'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        sim.presetKey = 'custom';
+        sim.name = GUN_PRESETS.custom.name;
+        updatePresetHighlight('custom');
+        sim.baseReloadTime = parseFloat(document.getElementById('inputReload').value);
+        sim.heatPerShot = parseFloat(document.getElementById('inputHeat').value);
+        sim.coolingRate = parseFloat(document.getElementById('inputCool').value);
+        sim.maxAmmo = parseInt(document.getElementById('inputAmmo').value, 10);
+        sim.caliberScale = Math.min(1.3, Math.max(0.6, 0.55 + (sim.baseReloadTime / 40) * 0.75));
+        sim.reset();
+        syncUI();
+      });
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sim.simSpeed = parseInt(btn.dataset.speed, 10);
+        document.querySelectorAll('.speed-btn').forEach(b => b.className = 'speed-btn px-2.5 py-1 text-xs font-mono-tech font-bold rounded text-slate-400 hover:text-white');
+        btn.className = 'speed-btn px-2.5 py-1 text-xs font-mono-tech font-bold rounded bg-emerald-600 text-white';
+      });
+    });
+
+    document.getElementById('modeAutoBtn').addEventListener('click', () => {
+      sim.isAutoFire = true;
+      document.getElementById('modeAutoBtn').className = 'py-2 px-3 rounded-md text-xs font-bold bg-emerald-600 text-white';
+      document.getElementById('modeManualBtn').className = 'py-2 px-3 rounded-md text-xs font-bold text-slate-400 hover:text-white';
+      syncUI();
+    });
+
+    document.getElementById('modeManualBtn').addEventListener('click', () => {
+      sim.isAutoFire = false;
+      document.getElementById('modeManualBtn').className = 'py-2 px-3 rounded-md text-xs font-bold bg-emerald-600 text-white';
+      document.getElementById('modeAutoBtn').className = 'py-2 px-3 rounded-md text-xs font-bold text-slate-400 hover:text-white';
+      syncUI();
+    });
+
+    document.getElementById('startPauseBtn').addEventListener('click', () => {
+      sfx.unlock();
+      if (sim.currentAmmo <= 0 && !sim.isRunning) sim.reset();
+      sim.isRunning = !sim.isRunning;
+      syncUI();
+    });
+
+    document.getElementById('manualFireBtn').addEventListener('click', () => {
+      if (!sim.isRunning) sim.isRunning = true;
+      sim.fire(appendLog);
+      syncUI();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !sim.isAutoFire) {
+        e.preventDefault();
+        if (!sim.isRunning) sim.isRunning = true;
+        sim.fire(appendLog);
+        syncUI();
+      }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      sim.reset();
+      syncUI();
+      appendLog('[00.00s] 弾薬補充・冷却リセット完了。');
+    });
+
+    document.getElementById('clearLogBtn').addEventListener('click', () => { logEl.innerHTML = ''; });
+
+    let lastTime = null;
+    function loop(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min(0.1, (ts - lastTime) / 1000);
+      lastTime = ts;
+      for (let i = 0; i < sim.simSpeed; i++) sim.step(dt, appendLog);
+      sim.updateVisuals(dt * Math.min(2, sim.simSpeed));
+      syncUI();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    updatePresetHighlight(sim.presetKey);
+    syncUI();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
